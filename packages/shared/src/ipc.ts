@@ -5,6 +5,7 @@ import type {
   ArtifactRecord,
   ExecutionMode,
   ModelInfo,
+  ModelSupportCheck,
   ProjectRecord,
   ProviderCatalogEntry,
   ProviderConfigRecord,
@@ -26,6 +27,13 @@ export interface AddProviderConfigInput {
 
 export interface ValidateProviderInput {
   providerId: ProviderId;
+  apiKey: string;
+  accountId?: string;
+}
+
+export interface CheckModelSupportInput {
+  providerId: ProviderId;
+  modelId: string;
   apiKey: string;
   accountId?: string;
 }
@@ -90,6 +98,7 @@ export interface MollyApi {
   updateProviderConfig(id: string, patch: { label?: string; enabled?: boolean; apiKey?: string }): Promise<ProviderConfigRecord>;
   deleteProviderConfig(id: string): Promise<void>;
   refreshProviderModels(configId: string): Promise<ModelInfo[]>;
+  checkModelSupport(input: CheckModelSupportInput): Promise<ModelSupportCheck>;
 
   // Models
   listModels(filter?: { providerId?: ProviderId; onlyEnabled?: boolean; search?: string }): Promise<ModelInfo[]>;

@@ -42,6 +42,12 @@ export interface ProviderCatalogEntry {
   freeTierSummary: string;
   supportsModelDiscovery: boolean;
   keyPrefixHint?: string;
+  // Optional endpoint overrides for providers whose model-discovery or chat
+  // URLs deviate from the OpenAI-compatible `{baseUrl}/models` and
+  // `{baseUrl}/chat/completions` conventions. When unset the adapter falls
+  // back to its default URL construction.
+  modelsUrl?: string;
+  chatUrlPath?: string;
 }
 
 export interface ProviderConfigRecord {
@@ -84,6 +90,19 @@ export interface ModelInfo {
   lastVerifiedDate: string;
   enabled: boolean;
   favorite: boolean;
+}
+
+export type ModelSupportStatus = 'supported' | 'deprecated' | 'unsupported' | 'unknown';
+
+export interface ModelSupportCheck {
+  providerId: ProviderId;
+  modelId: string;
+  // Whether this provider's current model catalogue still lists the model.
+  supported: boolean;
+  status: ModelSupportStatus;
+  // Human-readable note (e.g. "removed from /models on 2026-01", "rate-limited").
+  note?: string;
+  checkedAt: string;
 }
 
 export interface ProjectRecord {

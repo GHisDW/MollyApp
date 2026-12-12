@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import type { MollyDatabase } from '@molly/database';
-import { getProviderAdapter, maskApiKey, PROVIDER_CATALOG } from '@molly/provider-registry';
+import { checkModelSupport, getProviderAdapter, maskApiKey, PROVIDER_CATALOG } from '@molly/provider-registry';
 import type { ModelRouter } from '@molly/model-router';
 import type { SessionManager } from '@molly/session-manager';
 import type { ArtifactEngine } from '@molly/artifact-engine';
@@ -24,8 +24,10 @@ import type {
   AppSettings,
   ArtifactKind,
   ArtifactRecord,
+  CheckModelSupportInput,
   CreateSessionInput,
   ExecutionMode,
+  ModelSupportCheck,
   ProviderId,
   ResearchFinding,
   RunAgentTurnInput,
@@ -189,6 +191,16 @@ export function registerIpcHandlers(services: MainServices, getWindow: () => Bro
     }
     return services.db.listModels().filter((m) => m.configId === config.id);
   });
+
+  ipcMain.handle(
+    'molly:checkModelSupport',
+    async (_e, input: CheckModelSupportInput): Promise<ModelSupportCheck> => {
+      return checkModelSupport(input.providerId, input.modelId, {
+        apiKey: input.apiKey,
+        accountId: input.accountId,
+      });
+    },
+  );
 
   // Models
   ipcMain.handle('molly:listModels', (_e, filter?: { providerId?: ProviderId; onlyEnabled?: boolean; search?: string }) =>

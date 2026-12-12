@@ -30,14 +30,31 @@ export class OpenAICompatibleAdapter implements ProviderAdapter {
     return entry.baseUrl;
   }
 
+  private resolveUrl(base: string, path?: string): string {
+    if (!path) return base;
+    if (/^https?:\/\//i.test(path)) return path;
+    return `${base.replace(/\/$/, '')}${path.startsWith('/') ? path : `/${path}`}`;
+  }
+
+  private getChatUrl(creds: ProviderCredentials): string {
+    const entry = getProviderCatalogEntry(this.providerId);
+    const base = this.getBaseUrl(creds);
+    return this.resolveUrl(base, entry.chatUrlPath ?? '/chat/completions');
+  }
+
   private getModelsUrl(creds: ProviderCredentials): string {
+    const entry = getProviderCatalogEntry(this.providerId);
+    const base = this.getBaseUrl(creds);
+    if (entry.modelsUrl) {
+      return this.resolveUrl(base, entry.modelsUrl);
+    }
     if (this.providerId === 'cloudflare-workers-ai') {
       if (!creds.accountId?.trim()) {
         throw new Error('Cloudflare Workers AI requires an Account ID.');
       }
       return `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(creds.accountId.trim())}/ai/models/search`;
     }
-    return `${this.getBaseUrl(creds)}/models`;
+    return `${base}/models`;
   }
 
   public async validateAndDiscover(
@@ -165,7 +182,6 @@ export class OpenAICompatibleAdapter implements ProviderAdapter {
     request: ChatCompletionRequest,
     fetchImpl: typeof fetch = fetch,
   ): Promise<ChatCompletionResponse> {
-    const baseUrl = this.getBaseUrl(creds);
     const messages = request.messages.map((m) => {
       if (m.role === 'tool') {
         return { role: 'tool', tool_call_id: m.toolCallId ?? 'call_0', content: m.content };
@@ -203,7 +219,7 @@ export class OpenAICompatibleAdapter implements ProviderAdapter {
       }));
     }
 
-    const res = await fetchImpl(`${baseUrl}/chat/completions`, {
+    const res = await fetchImpl(this.getChatUrl(creds), {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${creds.apiKey.trim()}`,
