@@ -1,0 +1,29 @@
+{
+  "name": "molly",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Molly — local-first AI coding agent for the desktop",
+  "packageManager": "pnpm@10.33.2",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/GHisDW/MollyApp"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @molly/desktop dev",
+    "build": "pnpm --filter @molly/desktop build",
+    "typecheck": "tsc -b tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "package:win": "pnpm --filter @molly/desktop package:win"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.52.0",
+    "@types/node": "^26.6.12",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.3"
+  }
+}

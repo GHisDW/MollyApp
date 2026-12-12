@@ -1,0 +1,18 @@
+{
+  "files": [],
+  "references": [
+    { "path": "apps/desktop/tsconfig.json" },
+    { "path": "packages/shared" },
+    { "path": "packages/database" },
+    { "path": "packages/provider-registry" },
+    { "path": "packages/model-router" },
+    { "path": "packages/session-manager" },
+    { "path": "packages/artifact-engine" },
+    { "path": "packages/research-engine" },
+    { "path": "packages/usage-tracker" },
+    { "path": "packages/workspace-engine" },
+    { "path": "packages/tool-engine" },
+    { "path": "packages/verification-engine" },
+    { "path": "packages/agent-core" }
+  ]
+}

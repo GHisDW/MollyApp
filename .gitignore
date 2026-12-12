@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build output
+dist/
+out/
+release/
+.tsbuild/
+*.tsbuildinfo
+
+# Logs & temp
+*.log
+.DS_Store
+Thumbs.db
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Test artifacts
+coverage/
+test-results/
+playwright-report/
+
+# Molly runtime data (per-workspace agent artifacts)
+.molly/
+
+# OS / editor
+.vscode/*
+!.vscode/extensions.json
+.idea/

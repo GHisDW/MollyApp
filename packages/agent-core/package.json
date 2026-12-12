@@ -1,0 +1,22 @@
+{
+  "name": "@molly/agent-core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@molly/shared": "workspace:*",
+    "@molly/database": "workspace:*",
+    "@molly/provider-registry": "workspace:*",
+    "@molly/model-router": "workspace:*",
+    "@molly/session-manager": "workspace:*",
+    "@molly/artifact-engine": "workspace:*",
+    "@molly/research-engine": "workspace:*",
+    "@molly/tool-engine": "workspace:*",
+    "@molly/usage-tracker": "workspace:*"
+  }
+}

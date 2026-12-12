@@ -1,0 +1,17 @@
+appId: dev.molly.desktop
+productName: Molly
+directories:
+  buildResources: build
+  output: release
+files:
+  - out/**/*
+  - package.json
+icon: build/icon.ico
+win:
+  target:
+    - nsis
+    - portable
+  artifactName: ${productName}-${version}-windows-${arch}.${ext}
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true

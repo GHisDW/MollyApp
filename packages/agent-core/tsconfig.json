@@ -1,0 +1,40 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "composite": true
+  },
+  "include": [
+    "src"
+  ],
+  "references": [
+    {
+      "path": "../shared"
+    },
+    {
+      "path": "../database"
+    },
+    {
+      "path": "../provider-registry"
+    },
+    {
+      "path": "../model-router"
+    },
+    {
+      "path": "../session-manager"
+    },
+    {
+      "path": "../artifact-engine"
+    },
+    {
+      "path": "../research-engine"
+    },
+    {
+      "path": "../tool-engine"
+    },
+    {
+      "path": "../usage-tracker"
+    }
+  ]
+}

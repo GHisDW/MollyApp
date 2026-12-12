@@ -1,0 +1,25 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "composite": true
+  },
+  "include": [
+    "src"
+  ],
+  "references": [
+    {
+      "path": "../shared"
+    },
+    {
+      "path": "../workspace-engine"
+    },
+    {
+      "path": "../artifact-engine"
+    },
+    {
+      "path": "../research-engine"
+    }
+  ]
+}

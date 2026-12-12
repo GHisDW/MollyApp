@@ -1,0 +1,23 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "outDir": "../../.tsbuild/desktop-node",
+    "types": ["node", "electron-vite/node"]
+  },
+  "include": ["electron.vite.config.*", "src/main/**/*", "src/preload/**/*"],
+  "references": [
+    { "path": "../../packages/shared" },
+    { "path": "../../packages/database" },
+    { "path": "../../packages/provider-registry" },
+    { "path": "../../packages/model-router" },
+    { "path": "../../packages/session-manager" },
+    { "path": "../../packages/artifact-engine" },
+    { "path": "../../packages/research-engine" },
+    { "path": "../../packages/usage-tracker" },
+    { "path": "../../packages/workspace-engine" },
+    { "path": "../../packages/tool-engine" },
+    { "path": "../../packages/verification-engine" },
+    { "path": "../../packages/agent-core" }
+  ]
+}
