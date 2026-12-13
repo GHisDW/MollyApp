@@ -229,10 +229,15 @@ export class GeminiProviderAdapter implements ProviderAdapter {
       ];
     }
 
-    const url = `${this.baseUrl}/models/${encodeURIComponent(request.modelId)}:generateContent?key=${encodeURIComponent(creds.apiKey.trim())}`;
+    const shouldStream = Boolean(request.onToken);
+    const endpoint = shouldStream ? 'streamGenerateContent' : 'generateContent';
+    const url = `${this.baseUrl}/models/${encodeURIComponent(request.modelId)}:${endpoint}?key=${encodeURIComponent(creds.apiKey.trim())}`;
     const res = await fetchImpl(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(shouldStream ? { Accept: 'text/event-stream' } : {}),
+      },
       body: JSON.stringify(body),
       signal: request.signal,
     });
@@ -240,6 +245,12 @@ export class GeminiProviderAdapter implements ProviderAdapter {
     if (!res.ok) {
       const errText = await res.text().catch(() => '');
       throw new Error(`Gemini API error (${res.status}): ${errText.slice(0, 300)}`);
+    }
+
+    const isEventStream = res.headers.get('content-type')?.includes('text/event-stream') ?? false;
+
+    if (shouldStream && res.body && isEventStream) {
+      return this.handleGeminiStream(res, request);
     }
 
     const json = (await res.json()) as {
@@ -283,6 +294,83 @@ export class GeminiProviderAdapter implements ProviderAdapter {
       outputTokens: (json.usageMetadata?.candidatesTokenCount ?? 0) + (json.usageMetadata?.thoughtsTokenCount ?? 0),
       isEstimatedTokens: !json.usageMetadata,
       finishReason: json.candidates?.[0]?.finishReason ?? 'STOP',
+    };
+  }
+
+  private async handleGeminiStream(
+    res: Response,
+    request: ChatCompletionRequest,
+  ): Promise<ChatCompletionResponse> {
+    const encoder = new TextDecoder();
+    let buffer = '';
+    const reader = res.body?.getReader();
+    if (!reader) {
+      throw new Error('Gemini streaming response has no readable body.');
+    }
+
+    let content = '';
+    let finishReason = 'STOP';
+    const toolCalls: Array<{ id: string; name: string; arguments: Record<string, unknown> }> = [];
+    let inputTokens = 0;
+    let outputTokens = 0;
+    let tcIdx = 0;
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += encoder.decode(value, { stream: true });
+        let newlineIdx: number;
+        while ((newlineIdx = buffer.indexOf('\n')) !== -1) {
+          const line = buffer.slice(0, newlineIdx).trim();
+          buffer = buffer.slice(newlineIdx + 1);
+          if (!line.startsWith('data:')) continue;
+          const payload = line.slice(5).trim();
+          if (payload === '[DONE]') continue;
+          try {
+            const chunk = JSON.parse(payload) as {
+              candidates?: Array<{
+                content?: { parts?: Array<{ text?: string; functionCall?: { name: string; args?: Record<string, unknown> } }> };
+                finishReason?: string;
+              }>;
+              usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
+            };
+            const candidate = chunk.candidates?.[0];
+            if (candidate?.finishReason) finishReason = candidate.finishReason;
+            if (chunk.usageMetadata) {
+              inputTokens = chunk.usageMetadata.promptTokenCount ?? 0;
+              outputTokens = chunk.usageMetadata.candidatesTokenCount ?? 0;
+            }
+            const parts = candidate?.content?.parts ?? [];
+            for (const part of parts) {
+              if (typeof part.text === 'string' && part.text) {
+                content += part.text;
+                request.onToken?.(part.text);
+              }
+              if (part.functionCall) {
+                toolCalls.push({
+                  id: `gemini_tc_${Date.now()}_${tcIdx++}`,
+                  name: part.functionCall.name,
+                  arguments: part.functionCall.args ?? {},
+                });
+              }
+            }
+          } catch {
+            // Ignore malformed SSE lines
+          }
+        }
+      }
+    } finally {
+      reader.releaseLock();
+    }
+
+    return {
+      content,
+      toolCalls,
+      inputTokens,
+      outputTokens,
+      isEstimatedTokens: true,
+      finishReason,
     };
   }
 }

@@ -14,6 +14,7 @@ const api: MollyApi = {
   updateProviderConfig: (id, patch) => ipcRenderer.invoke('molly:updateProviderConfig', id, patch),
   deleteProviderConfig: (id) => ipcRenderer.invoke('molly:deleteProviderConfig', id),
   refreshProviderModels: (configId) => ipcRenderer.invoke('molly:refreshProviderModels', configId),
+  checkModelSupport: (input) => ipcRenderer.invoke('molly:checkModelSupport', input),
 
   listModels: (filter) => ipcRenderer.invoke('molly:listModels', filter),
   updateModelPreferences: (id, patch) => ipcRenderer.invoke('molly:updateModelPreferences', id, patch),

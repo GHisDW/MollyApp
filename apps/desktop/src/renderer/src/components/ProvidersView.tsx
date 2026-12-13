@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type {
   AppSettings,
   ModelInfo,
+  ModelSupportCheck,
   ProviderCatalogEntry,
   ProviderConfigRecord,
   ProviderId,
@@ -49,6 +50,15 @@ export function ProvidersView({
   const [modelSearch, setModelSearch] = useState('');
   const [providerFilter, setProviderFilter] = useState<string>('all');
   const [capabilityFilter, setCapabilityFilter] = useState<string>('all');
+
+  // Model support checker state ("does this provider still support this model?")
+  const [checkProvider, setCheckProvider] = useState<ProviderId>('google-gemini');
+  const [checkModelId, setCheckModelId] = useState('');
+  const [checkApiKey, setCheckApiKey] = useState('');
+  const [checkAccountId, setCheckAccountId] = useState('');
+  const [checking, setChecking] = useState(false);
+  const [checkResult, setCheckResult] = useState<ModelSupportCheck | null>(null);
+  const [checkError, setCheckError] = useState<string | null>(null);
 
   const providerEntry = catalog.find((p) => p.id === selectedProvider) ?? catalog[0];
 
@@ -99,6 +109,29 @@ export function ProvidersView({
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setValidating(false);
+    }
+  };
+
+  const handleCheckSupport = async () => {
+    if (!checkModelId.trim() || !checkApiKey.trim()) {
+      setCheckError('Enter a model ID and API key to check.');
+      return;
+    }
+    setCheckError(null);
+    setCheckResult(null);
+    setChecking(true);
+    try {
+      const res = await window.molly.checkModelSupport({
+        providerId: checkProvider,
+        modelId: checkModelId.trim(),
+        apiKey: checkApiKey,
+        accountId: checkAccountId || undefined,
+      });
+      setCheckResult(res);
+    } catch (err) {
+      setCheckError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setChecking(false);
     }
   };
 
@@ -255,6 +288,91 @@ export function ProvidersView({
                 <span>{validation.message}</span>
               </div>
             )}
+          </div>
+        )}
+      </div>
+
+      {/* Model Support Checker */}
+      <div className="rounded-xl border border-white/10 bg-[#13131a] p-5 space-y-3">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-semibold text-white">Does the provider still support a model?</h3>
+            <p className="text-xs text-[#9898a6]">
+              Query the provider's live model catalogue to confirm a model is still offered before using it.
+            </p>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+          <div>
+            <label className="block text-[11px] text-[#9898a6] mb-1">Provider</label>
+            <select
+              value={checkProvider}
+              onChange={(e) => setCheckProvider(e.target.value as ProviderId)}
+              className="w-full rounded-lg border border-white/10 bg-[#0c0c10] px-3 py-2 text-xs text-white focus:border-violet-500 focus:outline-none"
+            >
+              {catalog.map((p) => (
+                <option key={p.id} value={p.id}>{p.name}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-[11px] text-[#9898a6] mb-1">Model ID</label>
+            <input
+              value={checkModelId}
+              onChange={(e) => setCheckModelId(e.target.value)}
+              placeholder="e.g. gemini-2.5-flash"
+              className="w-full rounded-lg border border-white/10 bg-[#0c0c10] px-3 py-2 text-xs text-white focus:border-violet-500 focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] text-[#9898a6] mb-1">API Key</label>
+            <input
+              value={checkApiKey}
+              onChange={(e) => setCheckApiKey(e.target.value)}
+              type="password"
+              placeholder="API key"
+              className="w-full rounded-lg border border-white/10 bg-[#0c0c10] px-3 py-2 text-xs text-white focus:border-violet-500 focus:outline-none"
+            />
+          </div>
+          <div className="md:col-span-1 flex h-[34px]">
+            <button
+              onClick={() => void handleCheckSupport()}
+              disabled={checking || !checkModelId.trim() || !checkApiKey.trim()}
+              className="rounded-lg bg-violet-600 hover:bg-violet-500 px-3.5 py-1.5 text-xs font-medium text-white disabled:opacity-50 w-full"
+            >
+              {checking ? 'Checking…' : 'Check support'}
+            </button>
+          </div>
+        </div>
+        {checkError && <p className="text-xs text-rose-400">{checkError}</p>}
+        {checkResult && (
+          <div
+            className={`rounded-lg border px-3 py-2.5 text-xs ${
+              checkResult.status === 'supported'
+                ? 'border-emerald-500/30 bg-emerald-500/10'
+                : checkResult.status === 'unsupported'
+                ? 'border-rose-500/30 bg-rose-500/10'
+                : 'border-white/10 bg-[#1a1a24]'
+            }`}
+          >
+            <div className="flex items-center justify-between mb-1">
+              <span className="font-medium text-white">{checkResult.modelId}</span>
+              <span
+                className={`rounded px-1.5 py-0.5 text-[10px] ${
+                  checkResult.status === 'supported'
+                    ? 'bg-emerald-500/20 text-emerald-300'
+                    : checkResult.status === 'unsupported'
+                    ? 'bg-rose-500/20 text-rose-300'
+                    : 'bg-white/10 text-[#9898a6]'
+                }`}
+              >
+                {checkResult.supported ? 'Still supported' : checkResult.status === 'unsupported' ? 'Not supported' : 'Unknown'}
+              </span>
+            </div>
+            {checkResult.note && <p className="text-xs text-[#9898a6]">{checkResult.note}</p>}
+            <p className="text-[10px] text-[#9898a6]">
+              Checked {new Date(checkResult.checkedAt).toLocaleString()} on {checkResult.providerId}
+            </p>
           </div>
         )}
       </div>
