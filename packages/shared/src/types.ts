@@ -245,6 +245,7 @@ export interface UsageRecord {
   errorMessage: string | null;
   latencyMs: number;
   isEstimated: boolean;
+  costUsd?: number;
   createdAt: string;
 }
 

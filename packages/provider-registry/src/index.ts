@@ -60,7 +60,19 @@ export async function checkModelSupport(
     };
   }
 
-  if (!validation.valid && validation.status !== 'rate_limited') {
+  if (!validation.valid) {
+    // If rate-limited, treat as unknown (provider is temporarily unreachable),
+    // otherwise return the validation status directly.
+    if (validation.status === 'rate_limited') {
+      return {
+        providerId,
+        modelId,
+        supported: false,
+        status: 'unknown',
+        note: validation.message || 'Provider is rate-limited; retry later.',
+        checkedAt,
+      };
+    }
     return {
       providerId,
       modelId,

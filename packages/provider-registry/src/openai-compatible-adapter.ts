@@ -12,6 +12,16 @@ interface OpenAIModelItem {
   pricing?: { prompt?: string; completion?: string };
 }
 
+interface StreamDelta {
+  content?: string;
+  finish_reason?: string;
+  tool_calls?: Array<{
+    index?: number;
+    id?: string;
+    function?: { name?: string; arguments?: string };
+  }>;
+}
+
 export class OpenAICompatibleAdapter implements ProviderAdapter {
   public readonly providerId: ProviderId;
 
@@ -177,6 +187,46 @@ export class OpenAICompatibleAdapter implements ProviderAdapter {
     };
   }
 
+  private async *parseSseStream(
+    res: Response,
+  ): AsyncGenerator<{
+    delta?: StreamDelta;
+    usage?: { prompt_tokens?: number; completion_tokens?: number };
+  }> {
+    const encoder = new TextDecoder();
+    let buffer = '';
+    const reader = res.body?.getReader();
+    if (!reader) return;
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += encoder.decode(value, { stream: true });
+        let newlineIdx: number;
+        while ((newlineIdx = buffer.indexOf('\n')) !== -1) {
+          const line = buffer.slice(0, newlineIdx).trim();
+          buffer = buffer.slice(newlineIdx + 1);
+          if (!line.startsWith('data:')) continue;
+          const payload = line.slice(5).trim();
+          if (payload === '[DONE]') continue;
+          try {
+            const chunk = JSON.parse(payload);
+            const choice = chunk.choices?.[0];
+            yield {
+              delta: choice?.delta ?? undefined,
+              usage: chunk.usage ?? undefined,
+            };
+          } catch {
+            // Ignore malformed SSE lines
+          }
+        }
+      }
+    } finally {
+      reader.releaseLock();
+    }
+  }
+
   public async chatComplete(
     creds: ProviderCredentials,
     request: ChatCompletionRequest,
@@ -200,11 +250,13 @@ export class OpenAICompatibleAdapter implements ProviderAdapter {
       return { role: m.role, content: m.content };
     });
 
+    const shouldStream = Boolean(request.onToken);
+
     const body: Record<string, unknown> = {
       model: request.modelId,
       messages,
       temperature: request.temperature ?? 0.2,
-      stream: false,
+      stream: shouldStream,
       ...(request.maxTokens ? { max_tokens: request.maxTokens } : {}),
     };
 
@@ -224,6 +276,7 @@ export class OpenAICompatibleAdapter implements ProviderAdapter {
       headers: {
         Authorization: `Bearer ${creds.apiKey.trim()}`,
         'Content-Type': 'application/json',
+        ...(shouldStream ? { Accept: 'text/event-stream' } : {}),
       },
       body: JSON.stringify(body),
       signal: request.signal,
@@ -234,6 +287,68 @@ export class OpenAICompatibleAdapter implements ProviderAdapter {
       throw new Error(`${this.providerId} API error (${res.status}): ${errText.slice(0, 300)}`);
     }
 
+    const isEventStream = res.headers.get('content-type')?.includes('text/event-stream') ?? false;
+
+    if (shouldStream && res.body && isEventStream) {
+      let content = '';
+      let finishReason = 'stop';
+      let promptTokens = 0;
+      let completionTokens = 0;
+      // Track streaming tool calls by index, merging delta args across chunks
+      const streamingToolCalls = new Map<
+        number,
+        { id: string | null; name: string | null; args: string }
+      >();
+
+      for await (const chunk of this.parseSseStream(res)) {
+        const delta = chunk.delta ?? {};
+        const c = typeof delta.content === 'string' ? delta.content : '';
+        if (c) {
+          content += c;
+          request.onToken?.(c);
+        }
+        if (delta.finish_reason) finishReason = delta.finish_reason;
+        if (chunk.usage) {
+          promptTokens = chunk.usage.prompt_tokens ?? 0;
+          completionTokens = chunk.usage.completion_tokens ?? 0;
+        }
+        for (const tc of delta.tool_calls ?? []) {
+          const idx = tc.index ?? 0;
+          const existing = streamingToolCalls.get(idx) ?? { id: null, name: null, args: '' };
+          if (tc.id) existing.id = tc.id;
+          if (tc.function?.name) existing.name = tc.function.name;
+          existing.args += tc.function?.arguments ?? '';
+          streamingToolCalls.set(idx, existing);
+        }
+      }
+
+      const toolCalls = Array.from(streamingToolCalls.values())
+        .filter((tc) => tc.name)
+        .map((tc) => {
+          let parsed: Record<string, unknown> = {};
+          try {
+            parsed = JSON.parse(tc.args || '{}');
+          } catch {
+            parsed = { raw: tc.args };
+          }
+          return {
+            id: tc.id ?? `call_${Date.now()}`,
+            name: tc.name!,
+            arguments: parsed,
+          };
+        });
+
+      return {
+        content,
+        toolCalls,
+        inputTokens: promptTokens,
+        outputTokens: completionTokens,
+        isEstimatedTokens: true,
+        finishReason,
+      };
+    }
+
+    // Non-streaming path (also fallback when streaming was requested but no body stream).
     const json = (await res.json()) as {
       choices?: Array<{
         message?: {

@@ -470,8 +470,8 @@ export class MollyDatabase {
   public addUsageRecord(record: UsageRecord): void {
     this.db
       .prepare(
-        `INSERT INTO usage_records (id, session_id, project_id, provider_id, config_id, model_id, input_tokens, output_tokens, total_tokens, status, error_message, latency_ms, is_estimated, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO usage_records (id, session_id, project_id, provider_id, config_id, model_id, input_tokens, output_tokens, total_tokens, status, error_message, latency_ms, is_estimated, cost_usd, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         record.id,
@@ -487,6 +487,7 @@ export class MollyDatabase {
         record.errorMessage,
         record.latencyMs,
         record.isEstimated ? 1 : 0,
+        record.costUsd ?? 0,
         record.createdAt,
       );
   }
@@ -519,6 +520,7 @@ export class MollyDatabase {
       errorMessage: r.error_message ? String(r.error_message) : null,
       latencyMs: Number(r.latency_ms),
       isEstimated: Boolean(r.is_estimated),
+      costUsd: r.cost_usd ? Number(r.cost_usd) : 0,
       createdAt: String(r.created_at),
     }));
   }

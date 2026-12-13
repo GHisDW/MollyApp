@@ -281,3 +281,69 @@ describe('Provider registry', () => {
   });
 
 });
+
+  describe('Streaming chat', () => {
+    function sseResponse(textChunks: string[]): Response {
+      const encoder = new TextEncoder();
+      const lines: string[] = [];
+      for (const tc of textChunks) {
+        lines.push(`data: ${JSON.stringify({ choices: [{ delta: { content: tc } }] })}\n\n`);
+      }
+      lines.push('data: [DONE]\n\n');
+      return new Response(encoder.encode(lines.join('')), {
+        headers: { 'Content-Type': 'text/event-stream' },
+      });
+    }
+
+    it('streams OpenAI-compatible content tokens incrementally via onToken', async () => {
+      const emitted: string[] = [];
+      const fetchImpl = capturingFetch(() => sseResponse(['Hello', ' world', '!']));
+      const adapter = getProviderAdapter('groq');
+      const res = await adapter.chatComplete(
+        { apiKey: 'gsk_test' },
+        {
+          modelId: 'llama-3.3-70b-versatile',
+          messages: [{ role: 'user', content: 'hi' }],
+          onToken: (t) => emitted.push(t),
+        },
+        fetchImpl,
+      );
+      expect(res.content).toBe('Hello world!');
+      expect(emitted).toEqual(['Hello', ' world', '!']);
+      const url = (fetchImpl as unknown as { __cap: CapturedFetch }).__cap!.lastUrl as string;
+      expect(url).toContain('/chat/completions');
+      const body = (fetchImpl as unknown as { __cap: CapturedFetch }).__cap!.lastBody as Record<string, unknown>;
+      expect(body.stream).toBe(true);
+    });
+
+    it('streams Gemini content tokens incrementally via onToken', async () => {
+      const emitted: string[] = [];
+      const chunks = [
+        JSON.stringify({ candidates: [{ content: { parts: [{ text: 'Hi' }] } }] }),
+        JSON.stringify({ candidates: [{ content: { parts: [{ text: ' there' }] } }] }),
+      ];
+      const encoder = new TextEncoder();
+      const lines = chunks.map((c) => `data: ${c}\n\n`);
+      lines.push('data: [DONE]\n\n');
+      const fetchImpl = capturingFetch(() =>
+        new Response(encoder.encode(lines.join('')), {
+          headers: { 'Content-Type': 'text/event-stream' },
+        }),
+      );
+      const adapter = getProviderAdapter('google-gemini');
+      const res = await adapter.chatComplete(
+        { apiKey: 'AIzaTestKey12345' },
+        {
+          modelId: 'gemini-2.5-flash',
+          messages: [{ role: 'user', content: 'hi' }],
+          onToken: (t) => emitted.push(t),
+        },
+        fetchImpl,
+      );
+      expect(res.content).toBe('Hi there');
+      expect(emitted).toEqual(['Hi', ' there']);
+      const url = (fetchImpl as unknown as { __cap: CapturedFetch }).__cap!.lastUrl as string;
+      expect(url).toContain(':streamGenerateContent');
+    });
+  });
+

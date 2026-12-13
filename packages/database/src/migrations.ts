@@ -197,4 +197,9 @@ export const MIGRATIONS: Migration[] = [
       CREATE INDEX IF NOT EXISTS idx_models_provider ON models(provider_id, config_id);
     `,
   },
+  {
+    version: 2,
+    name: 'add_cost_usd_to_usage_records',
+    sql: `ALTER TABLE usage_records ADD COLUMN cost_usd REAL NOT NULL DEFAULT 0;`,
+  },
 ];
